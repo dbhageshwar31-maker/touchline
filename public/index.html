@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Touchline | Football Centre</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#f4f7fb;font-family:Arial,sans-serif}
+header{background:#0d1b2d;padding:22px 6%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #20354b}
+.logo{font-size:27px;font-weight:900;color:#45df9a}
+.logo span{color:white}
+nav{display:flex;gap:18px;flex-wrap:wrap}
+nav a{color:#aebed0;text-decoration:none;font-size:14px}
+main{max-width:1150px;margin:auto;padding:35px 20px}
+h1{font-size:36px;margin-bottom:8px}
+.sub{color:#91a4ba}
+.hero{background:linear-gradient(120deg,#102c37,#102039);padding:30px;border-radius:18px;margin:25px 0}
+.hero h2{font-size:25px;margin-top:0}
+button{background:#35d991;border:0;padding:11px 17px;border-radius:8px;font-weight:bold;cursor:pointer}
+.section{margin-top:35px}
+.section-head{display:flex;justify-content:space-between;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.card{background:#101e30;border:1px solid #20354b;padding:20px;border-radius:13px}
+.muted{color:#93a6ba}
+.score{font-size:23px;font-weight:bold;margin:12px 0}
+.status{color:#45df9a;font-size:12px}
+input{background:#101e30;color:white;border:1px solid #31465c;padding:12px;border-radius:8px;width:100%;margin:8px 0}
+footer{text-align:center;color:#71869d;padding:35px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">TOUCH<span>LINE.</span></div>
+<nav>
+<a href="#home">Home</a>
+<a href="#matches">Matches</a>
+<a href="#leagues">Leagues</a>
+<a href="#players">Players</a>
+</nav>
+</header>
+<main id="home">
+<h1>Football, connected.</h1>
+<p class="sub">Your worldwide football statistics centre.</p>
+<div class="hero">
+<h2>THE WORLD OF FOOTBALL</h2>
+<p class="muted">Live scores, competitions, fixtures and player statistics in one place.</p>
+<button onclick="loadLive()">Refresh live scores</button>
+</div>
+<section class="section" id="matches">
+<div class="section-head"><h2>Live Matches</h2><span class="status">LIVE CENTRE</span></div>
+<div class="cards" id="live">
+<div class="card muted">Connecting to football API...</div>
+</div>
+</section>
+<section class="section" id="leagues">
+<h2>Worldwide Competitions</h2>
+<div class="cards" id="leaguesList">
+<div class="card muted">Loading competitions...</div>
+</div>
+</section>
+<section class="section" id="players">
+<h2>Player Centre</h2>
+<p class="muted">Search for players using the football database.</p>
+<input id="playerSearch" placeholder="Enter player name">
+<input id="season" type="number" value="2026" placeholder="Season">
+<button onclick="searchPlayers()">Search Players</button>
+<div class="cards" id="playersList"></div>
+</section>
+</main>
+<footer>TOUCHLINE © 2026 · Powered by API-Football</footer>
+<script>
+async function api(url){
+ const r=await fetch(url);
+ const data=await r.json();
+ if(!r.ok) throw new Error(data.error||"Request failed");
+ return data;
+}
+async function loadLive(){
+ const box=document.getElementById("live");
+ box.innerHTML='<div class="card">Loading live matches...</div>';
+ try{
+  const matches=await api("/api/fixtures/live");
+  box.innerHTML=matches.length?"":'<div class="card">No live matches currently available.</div>';
+  matches.forEach(m=>{
+   box.innerHTML+=`<div class="card">
+   <div class="muted">${m.league.name}</div>
+   <div>${m.teams.home.name}</div>
+   <div class="score">${m.goals.home??"-"} : ${m.goals.away??"-"}</div>
+   <div>${m.teams.away.name}</div>
+   <div class="status">${m.fixture.status.elapsed??""}' ${m.fixture.status.short}</div>
+   </div>`;
+  });
+ }catch(e){box.innerHTML=`<div class="card">Connection error: ${e.message}</div>`;}
+}
+async function loadLeagues(){
+ const box=document.getElementById("leaguesList");
+ try{
+  const leagues=await api("/api/leagues");
+  box.innerHTML="";
+  leagues.slice(0,60).forEach(item=>{
+   box.innerHTML+=`<div class="card"><b>${item.league.name}</b><p class="muted">${item.country.name}</p><span class="status">Season ${item.seasons.find(s=>s.current)?.year??"Current"}</span></div>`;
+  });
+ }catch(e){box.innerHTML=`<div class="card">Could not load leagues: ${e.message}</div>`;}
+}
+async function searchPlayers(){
+ const name=document.getElementById("playerSearch").value.trim();
+ const season=document.getElementById("season").value;
+ const box=document.getElementById("playersList");
+ if(name.length<2){box.innerHTML="<div class='card'>Enter at least two letters.</div>";return;}
+ box.innerHTML="<div class='card'>Searching...</div>";
+ try{
+  const players=await api(`/api/players/search?search=${encodeURIComponent(name)}&season=${encodeURIComponent(season)}`);
+  box.innerHTML="";
+  players.forEach(p=>{
+   const x=p.player;
+   box.innerHTML+=`<div class="card">
+   <img src="${x.photo}" width="65" style="border-radius:50%">
+   <h3>${x.name}</h3>
+   <p class="muted">${x.nationality||""} · ${x.age??""} years</p>
+   <p>${p.statistics?.[0]?.team?.name??"Team unavailable"}</p>
+   <p>Goals: ${p.statistics?.[0]?.goals?.total??0} · Assists: ${p.statistics?.[0]?.goals?.assists??0}</p>
+   </div>`;
+  });
+  if(!players.length)box.innerHTML="<div class='card'>No players found.</div>";
+ }catch(e){box.innerHTML=`<div class="card">Search failed: ${e.message}</div>`;}
+}
+loadLive();
+loadLeagues();
+setInterval(loadLive,60000);
+</script>
+</body>
+</html>
